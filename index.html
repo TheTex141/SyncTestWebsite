@@ -21,7 +21,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:var(--body);overflow:hidden}
-canvas#cv{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+canvas#cv{position:fixed;inset:0;width:100vw;height:100vh;display:block;object-fit:contain;background:#000}
 body.cursor-off, body.cursor-off *{cursor:none!important}
 
 #panel{position:fixed;top:0;right:0;bottom:0;width:360px;z-index:10;overflow-y:auto;overscroll-behavior:contain;
@@ -30,9 +30,15 @@ body.cursor-off, body.cursor-off *{cursor:none!important}
     radial-gradient(90% 50% at 0% 100%, rgba(28,62,124,.24) 0%, rgba(6,8,12,0) 65%),
     rgba(6,8,12,.94);
   border-left:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  transition:transform .28s cubic-bezier(.2,.8,.2,1);scrollbar-width:thin;scrollbar-color:#2a3242 transparent}
-body.ui-hidden #panel{transform:translateX(105%)}
-body.clean #panel, body.clean #reveal, body.clean #toast{display:none!important}
+  transition:transform .45s cubic-bezier(.2,.8,.2,1), opacity .45s ease;scrollbar-width:thin;scrollbar-color:#2a3242 transparent}
+body.ui-hidden #panel{transform:translateX(105%);opacity:0;pointer-events:none}
+body.clean #panel, body.clean #pull, body.clean #toast{display:none!important}
+.headbtns{display:flex;gap:6px}
+.iconbtn svg{width:16px;height:16px;display:block}
+.iconbtn.pinned{color:#fff;background:var(--red);border-color:var(--red)}
+.autobar{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--red);transform-origin:left;transform:scaleX(0);opacity:0}
+.autobar.run{opacity:.9;animation:autobar var(--hide-ms,6000ms) linear forwards}
+@keyframes autobar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 
 .head{padding:20px 20px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2;
   background:linear-gradient(180deg, rgba(8,11,17,.98) 70%, rgba(8,11,17,.85));}
@@ -71,12 +77,18 @@ body.clean #panel, body.clean #reveal, body.clean #toast{display:none!important}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 0}
 .row label,.lbl{font-size:13.5px;color:var(--ink);font-weight:500}
 .row .hint{font-family:var(--mono);font-size:10px;color:var(--mute)}
-select,input[type=text]{appearance:none;background:#0c1018;border:1px solid var(--line2);color:var(--ink);border-radius:6px;padding:7px 10px;
+select,input[type=text],input[type=number]{appearance:none;background:#0c1018;border:1px solid var(--line2);color:var(--ink);border-radius:6px;padding:7px 10px;
   font-family:var(--body);font-size:13px;min-width:0}
 select{padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
   background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px;background-repeat:no-repeat;cursor:pointer}
 select:focus,input:focus{outline:none;border-color:var(--blue)}
 input[type=text]{width:100%}
+.dual{display:flex;align-items:center;gap:6px}
+.dual input{width:78px;text-align:center;font-family:var(--mono);font-size:12px}
+.dual span{color:var(--mute);font-family:var(--mono);font-size:12px}
+.sub{padding-left:12px;border-left:2px solid var(--line2);margin:4px 0 10px}
+.sub.off{display:none}
+input.mono{font-family:var(--mono);font-size:12.5px;letter-spacing:.04em}
 .row select{width:170px}
 .btn{appearance:none;border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:7px;padding:9px 12px;cursor:pointer;
   font-family:var(--disp);font-weight:700;font-size:14px;letter-spacing:.08em;text-transform:uppercase}
@@ -105,10 +117,17 @@ input[type=range]{width:100%;accent-color:var(--red)}
 .keys kbd{font-family:var(--mono);font-size:10.5px;color:var(--ink);background:#10151e;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:2px 6px;text-align:center}
 .foot{padding:14px 20px 26px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--mute);text-transform:uppercase;display:flex;justify-content:space-between}
 
-#reveal{position:fixed;right:16px;bottom:16px;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s;
-  display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;border:1px solid var(--line2);background:rgba(6,8,12,.85);color:var(--ink);
-  font-family:var(--mono);font-size:11px;letter-spacing:.12em;cursor:pointer}
-body.ui-hidden.moving #reveal{opacity:1;pointer-events:auto}
+/* pull-out tab on the right edge, shown when the mouse comes near it */
+#pull{position:fixed;right:0;top:50%;z-index:9;transform:translate(100%,-50%);opacity:0;pointer-events:none;
+  transition:transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s;
+  display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 8px 14px 9px;border-radius:10px 0 0 10px;
+  border:1px solid var(--line2);border-right:0;background:rgba(6,8,12,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  box-shadow:inset 3px 0 0 var(--red), 0 8px 30px rgba(0,0,0,.5);color:var(--ink);cursor:pointer}
+#pull svg{width:18px;height:18px;display:block}
+#pull span{writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--dim)}
+#pull:hover{background:rgba(20,26,38,.95)}
+#pull:hover span{color:var(--ink)}
+body.ui-hidden.edge #pull{transform:translate(0,-50%);opacity:1;pointer-events:auto}
 #toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;z-index:20;transition:.25s;pointer-events:none;
   padding:10px 16px;border-radius:7px;background:rgba(6,8,12,.92);border:1px solid var(--line2);font-family:var(--mono);font-size:12px;letter-spacing:.06em}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -116,6 +135,11 @@ body.ui-hidden.moving #reveal{opacity:1;pointer-events:auto}
 @media (max-width:720px){
   #panel{width:100%;top:auto;height:62vh;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0}
   body.ui-hidden #panel{transform:translateY(105%)}
+  #pull{top:auto;bottom:0;right:50%;transform:translate(50%,100%);flex-direction:row;border-radius:10px 10px 0 0;border:1px solid var(--line2);border-bottom:0;padding:9px 16px;box-shadow:inset 0 3px 0 var(--red)}
+  #pull span{writing-mode:horizontal-tb;transform:none}
+  #pull svg{transform:rotate(90deg)}
+  body.ui-hidden.edge #pull{transform:translate(50%,0)}
+  #hideBtn svg{transform:rotate(90deg)}
 }
 </style>
 </head>
@@ -129,8 +153,12 @@ body.ui-hidden.moving #reveal{opacity:1;pointer-events:auto}
         <div class="wm"><span>AB</span><span class="live">LIVE</span></div>
         <div class="wm-tag">Sync Test · Test Signals</div>
       </div>
-      <button class="iconbtn" id="hideBtn" title="Hide panel (H)">✕</button>
+      <div class="headbtns">
+        <button class="iconbtn" id="pinBtn" title="Keep panel open (P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 4 4H6l4-4z"/><path d="M12 14v6"/></svg></button>
+        <button class="iconbtn" id="hideBtn" title="Push panel away (H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
     </div>
+    <div class="autobar" id="autobar"></div>
     <div class="tally">
       <span class="chip on" id="chipPat"><span class="dot"></span><span id="chipPatTxt">—</span></span>
       <span class="chip" id="chipAud"><span class="dot"></span><span id="chipAudTxt">Audio off</span></span>
@@ -212,11 +240,38 @@ body.ui-hidden.moving #reveal{opacity:1;pointer-events:auto}
     <div class="row"><label for="identPos">Ident position</label>
       <select id="identPos"><option value="top">Top</option><option value="centre">Centre</option><option value="bottom">Bottom</option></select></div>
     <div class="row"><label for="tc">Timecode burn-in</label><span class="switch"><input type="checkbox" id="tc"><i></i></span></div>
+    <div class="sub" id="tcOpts">
+      <div class="row"><label for="tcm">Source</label>
+        <select id="tcm"><option value="tod">Time of day</option><option value="run">Free run</option></select></div>
+      <div class="row" id="tcRunRow"><label for="tcs">Start at</label>
+        <div class="dual"><input type="text" id="tcs" class="mono" style="width:120px" maxlength="11" placeholder="00:00:00:00"><button class="iconbtn" id="tcReset" title="Restart free-run timecode">↺</button></div></div>
+      <div class="row"><label for="tcp">Position</label>
+        <select id="tcp"><option value="bottom">Bottom</option><option value="top">Top</option><option value="centre">Centre</option></select></div>
+      <div class="row"><label for="tcz">Size</label>
+        <select id="tcz"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option><option value="xl">Extra large</option></select></div>
+    </div>
     <div class="row"><label for="safe">Safe areas</label><span class="switch"><input type="checkbox" id="safe"><i></i></span></div>
   </div>
 
   <div class="sec">
     <h3>Output</h3>
+    <div class="row"><label for="res">Resolution</label>
+      <select id="res">
+        <option value="auto">Fit window</option>
+        <option value="1280x720">720p · 1280×720</option>
+        <option value="1920x1080">1080 · 1920×1080</option>
+        <option value="2560x1440">1440p · 2560×1440</option>
+        <option value="3840x2160">UHD · 3840×2160</option>
+        <option value="4096x2160">DCI 4K · 4096×2160</option>
+        <option value="1080x1920">Vertical · 1080×1920</option>
+        <option value="720x576">PAL SD · 720×576</option>
+        <option value="720x480">NTSC SD · 720×480</option>
+        <option value="1024x768">XGA · 1024×768</option>
+        <option value="custom">Custom…</option>
+      </select></div>
+    <div class="row sub" id="customRes"><label>Size (px)</label>
+      <div class="dual"><input type="number" id="rw" min="16" max="8192" step="1"><span>×</span><input type="number" id="rh" min="16" max="8192" step="1"></div></div>
+    <p class="note" style="margin:0 0 12px">A fixed resolution renders the signal at exactly that size, scaled to fit the screen. Use <b>Fit window</b> for 1:1 pixels on the display.</p>
     <div class="row"><label for="levels">Levels</label>
       <select id="levels"><option value="full">Full range (0–255)</option><option value="legal">Legal / video (16–235)</option></select></div>
     <p class="note" style="margin-bottom:12px">Use <b>Legal</b> for SDI chains so the −2% / −4% PLUGE bars sit below black.</p>
@@ -234,6 +289,7 @@ body.ui-hidden.moving #reveal{opacity:1;pointer-events:auto}
       <kbd>← →</kbd><span>Previous / next signal</span>
       <kbd>Space</kbd><span>Audio on / off</span>
       <kbd>H</kbd><span>Hide / show panel</span>
+      <kbd>P</kbd><span>Pin panel open (stops auto-hide)</span>
       <kbd>F</kbd><span>Fullscreen</span>
       <kbd>I</kbd><span>Ident on / off</span>
       <kbd>T</kbd><span>Timecode on / off</span>
@@ -244,7 +300,7 @@ body.ui-hidden.moving #reveal{opacity:1;pointer-events:auto}
   <div class="foot"><span>sync.ablive.tech</span><span>AB LIVE · Bristol</span></div>
 </aside>
 
-<button id="reveal"><span>☰</span> CONTROLS · H</button>
+<button id="pull" title="Show controls (H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span>CONTROLS</span></button>
 <div id="toast"></div>
 
 <script>
@@ -254,7 +310,8 @@ body.ui-hidden.moving #reveal{opacity:1;pointer-events:auto}
 /* ---------------- state ---------------- */
 const DEFAULTS = {
   p:'smpte-hd', audio:'auto', level:-18, bf:1000, fps:'25', period:1000, fl:1, off:0,
-  ident:true, it:'SYNC TEST', ip:'top', tc:false, safe:false, lv:'full', col:'#2E62B4'
+  ident:true, it:'SYNC TEST', ip:'top', tc:true, tcm:'tod', tcs:'00:00:00:00', tcp:'bottom', tcz:'m', safe:false, lv:'full', col:'#2E62B4',
+  res:'auto', rw:1920, rh:1080
 };
 const S = Object.assign({}, DEFAULTS);
 let CLEAN = false;
@@ -298,10 +355,26 @@ function fpsInfo(){
 }
 const pad = (n, l=2) => String(n).padStart(l, '0');
 function timecode(ms){
-  const { nominal, exact, drop } = fpsInfo();
+  const { exact } = fpsInfo();
   const d = new Date(ms);
   const mid = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  let fn = Math.floor((ms - mid) / 1000 * exact);
+  return framesToTC(Math.floor((ms - mid) / 1000 * exact));
+}
+let runStart = nowWall();
+function tcToFrames(str){ // label → frame count (inverse of framesToTC)
+  const m = String(str).trim().match(/^(\d{1,2})[:;.](\d{1,2})[:;.](\d{1,2})[:;.](\d{1,2})$/);
+  if (!m) return 0;
+  const { nominal, drop } = fpsInfo(), [hh, mm, ss, ff] = m.slice(1).map(Number);
+  let fn = ((hh * 60 + mm) * 60 + ss) * nominal + Math.min(ff, nominal - 1);
+  if (drop){ const D = nominal === 30 ? 2 : 4, tm = hh * 60 + mm; fn -= D * (tm - Math.floor(tm / 10)); }
+  return Math.max(0, fn);
+}
+function overlayTC(ms){
+  if (S.tcm !== 'run') return timecode(ms);
+  return framesToTC(Math.max(0, Math.floor((ms - runStart) / 1000 * fpsInfo().exact)) + tcToFrames(S.tcs));
+}
+function framesToTC(fn){
+  const { nominal, exact, drop } = fpsInfo();
   if (drop){
     const D = nominal === 30 ? 2 : 4;
     const per10 = Math.round(exact * 600), perMin = nominal * 60 - D;
@@ -573,7 +646,7 @@ function drawIdent(g, W, H, t){
   g.font = F.mono(17 * s, 500); const subW = g.measureText(sub).width + 44 * s;
   const total = Math.max(acc + brandW + capW, subW);
   const x = Math.round(W / 2 - total / 2);
-  const y = S.ip === 'centre' ? Math.round(H / 2 - (bh + subH) / 2) : S.ip === 'bottom' ? Math.round(H * .95 - bh - subH - (S.tc ? 70 * s : 0)) : Math.round(H * .065);
+  const y = S.ip === 'centre' ? Math.round(H / 2 - (bh + subH) / 2) : S.ip === 'bottom' ? Math.round(H * .95 - bh - subH - (S.tc && S.tcp === 'bottom' ? 90 * s * ({ s:.65, m:1, l:1.6, xl:2.6 }[S.tcz] || 1) : 0)) : Math.round(H * .065);
   g.fillStyle = RED; g.fillRect(x, y, Math.round(acc), Math.round(bh));
   g.fillStyle = '#06080C'; g.fillRect(x + Math.round(acc), y, Math.round(brandW), Math.round(bh));
   g.fillStyle = '#F2F2F2'; g.font = F.disp(46 * s, 800); g.textAlign = 'left';
@@ -591,9 +664,14 @@ function drawIdent(g, W, H, t){
   g.restore();
 }
 function drawTC(g, W, H, t){
-  const s = H / 1080, txt = timecode(t);
+  const k = { s:.65, m:1, l:1.6, xl:2.6 }[S.tcz] || 1;
+  const s = Math.min(Math.min(H / 1080, W / 1200) * k, W * .94 / 410), txt = overlayTC(t);
   g.save(); g.font = F.mono(54 * s, 600); g.textAlign = 'center'; g.textBaseline = 'middle';
-  const w = g.measureText(txt).width + 44 * s, h = 76 * s, x = W / 2 - w / 2, y = H * .95 - h;
+  const w = g.measureText(txt).width + 44 * s, h = 76 * s, x = W / 2 - w / 2, u = H / 1080;
+  const identTop = S.ident && S.ip === 'top', identMid = S.ident && S.ip === 'centre';
+  let y = S.tcp === 'top' ? (identTop ? H * .065 + 120 * u : H * .05)
+        : S.tcp === 'centre' ? (identMid ? H / 2 + 70 * u : H / 2 - h / 2)
+        : H * .95 - h;
   g.fillStyle = 'rgba(0,0,0,.85)'; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   g.fillStyle = RED; g.fillRect(Math.round(x), Math.round(y), Math.round(6 * s), Math.round(h));
   g.fillStyle = '#fff'; g.fillText(txt, W / 2 + 3 * s, y + h / 2 + 2 * s);
@@ -606,9 +684,14 @@ function roundRect(g, x, y, w, h, r){
 
 /* ---------------- render ---------------- */
 const cv = document.getElementById('cv'), g = cv.getContext('2d', { alpha:false });
+function outSize(){
+  if (S.res === 'auto'){ const dpr = window.devicePixelRatio || 1; return [Math.round(innerWidth * dpr), Math.round(innerHeight * dpr)]; }
+  const m = S.res === 'custom' ? [0, S.rw, S.rh] : S.res.match(/^(\d+)x(\d+)$/);
+  const cl = v => Math.max(16, Math.min(8192, Math.round(+v) || 16));
+  return m ? [cl(m[1]), cl(m[2])] : [1920, 1080];
+}
 function resize(){
-  const dpr = window.devicePixelRatio || 1;
-  const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  const [W, H] = outSize();
   if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
 }
 function frame(){
@@ -811,6 +894,11 @@ function syncUI(){
   if (+$('offset').value !== S.off) $('offset').value = S.off; $('offTxt').textContent = offLabel();
   $('ident').checked = S.ident; if ($('identText').value !== S.it) $('identText').value = S.it; $('identPos').value = S.ip;
   $('tc').checked = S.tc; $('safe').checked = S.safe; $('levels').value = S.lv;
+  $('tcm').value = S.tcm; $('tcp').value = S.tcp; $('tcz').value = S.tcz;
+  if ($('tcs').value !== S.tcs) $('tcs').value = S.tcs;
+  $('tcOpts').classList.toggle('off', !S.tc); $('tcRunRow').style.display = S.tcm === 'run' ? '' : 'none';
+  $('res').value = S.res; $('customRes').classList.toggle('off', S.res !== 'custom');
+  if (+$('rw').value !== S.rw) $('rw').value = S.rw; if (+$('rh').value !== S.rh) $('rh').value = S.rh;
   updateAudioUI();
 }
 function offLabel(){
@@ -835,7 +923,7 @@ function cycle(dir){
   setPattern(list[(i + dir + list.length) % list.length]);
 }
 function bind(id, key, conv, after){
-  $(id).addEventListener(id === 'identText' || id === 'offset' ? 'input' : 'change', e => {
+  $(id).addEventListener(['identText','offset','tcs','rw','rh'].includes(id) ? 'input' : 'change', e => {
     const el = e.target; S[key] = conv ? conv(el.type === 'checkbox' ? el.checked : el.value) : (el.type === 'checkbox' ? el.checked : el.value);
     writeHash(); syncUI(); if (after) after();
   });
@@ -850,16 +938,49 @@ bind('flashLen', 'fl', Number, rebuild);
 bind('offset', 'off', Number, rebuild);
 bind('ident', 'ident'); bind('identText', 'it'); bind('identPos', 'ip');
 bind('tc', 'tc'); bind('safe', 'safe');
+bind('tcm', 'tcm', null, () => { runStart = nowWall(); });
+bind('tcs', 'tcs', null, () => { runStart = nowWall(); });
+bind('tcp', 'tcp'); bind('tcz', 'tcz');
+bind('res', 'res', null, () => { zoneCache = null; });
+bind('rw', 'rw', Number); bind('rh', 'rh', Number);
+$('tcReset').onclick = () => { runStart = nowWall(); toast('TIMECODE RESTARTED AT ' + (S.tcs || '00:00:00:00')); };
 bind('levels', 'lv', null, drawThumbs);
 $('offReset').onclick = () => { S.off = 0; syncUI(); writeHash(); rebuild(); };
 $('audioBtn').onclick = () => setAudio(!A.on);
 
-function toggleUI(force){
-  const hide = force !== undefined ? force : !document.body.classList.contains('ui-hidden');
-  document.body.classList.toggle('ui-hidden', hide);
+/* panel: push away / pull out / auto-hide timer */
+const HIDE_MS = 6000, panel = $('panel'), bar = $('autobar');
+let hideT = null, overPanel = false, pinned = false;
+try { pinned = localStorage.getItem('ablive-sync-pin') === '1'; } catch(e){}
+const isHidden = () => document.body.classList.contains('ui-hidden');
+function cancelHide(){ clearTimeout(hideT); hideT = null; bar.classList.remove('run'); }
+function armHide(){
+  cancelHide();
+  if (pinned || CLEAN || isHidden() || overPanel || panel.contains(document.activeElement)) return;
+  bar.style.setProperty('--hide-ms', HIDE_MS + 'ms');
+  void bar.offsetWidth; bar.classList.add('run');           // restart the countdown line
+  hideT = setTimeout(() => toggleUI(true), HIDE_MS);
 }
+function toggleUI(force){
+  const hide = force !== undefined ? force : !isHidden();
+  document.body.classList.toggle('ui-hidden', hide);
+  if (hide){ cancelHide(); if (document.activeElement && panel.contains(document.activeElement)) document.activeElement.blur(); }
+  else { document.body.classList.remove('edge'); armHide(); }
+}
+function setPin(v){
+  pinned = v; $('pinBtn').classList.toggle('pinned', v);
+  try { localStorage.setItem('ablive-sync-pin', v ? '1' : '0'); } catch(e){}
+  if (v) cancelHide(); else armHide();
+}
+$('pinBtn').onclick = () => { setPin(!pinned); toast(pinned ? 'PANEL PINNED OPEN' : 'AUTO-HIDE ON'); };
 $('hideBtn').onclick = () => toggleUI(true);
-$('reveal').onclick = () => toggleUI(false);
+$('pull').onclick = () => toggleUI(false);
+panel.addEventListener('pointerenter', () => { overPanel = true; cancelHide(); });
+panel.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse'){ overPanel = false; armHide(); } });
+panel.addEventListener('focusin', cancelHide);
+panel.addEventListener('focusout', () => setTimeout(armHide, 0));
+panel.addEventListener('input', armHide);   // touch users: any change restarts the timer
+setPin(pinned);
 function fullscreen(){
   if (document.fullscreenElement) document.exitFullscreen();
   else (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)?.call(document.documentElement);
@@ -873,16 +994,27 @@ const baseURL = () => location.href.split('#')[0].split('?')[0];
 $('linkBtn').onclick = () => { const q = buildQuery(false); copy(baseURL() + (q ? '#' + q : ''), 'LINK COPIED'); };
 $('cleanBtn').onclick = () => copy(baseURL() + '#' + buildQuery(true), 'BROWSER-SOURCE LINK COPIED');
 
-let idleT;
+let idleT, edgeT;
 function activity(){
   document.body.classList.add('moving'); document.body.classList.remove('cursor-off');
   clearTimeout(idleT);
   idleT = setTimeout(() => {
     document.body.classList.remove('moving');
-    if (document.body.classList.contains('ui-hidden') || CLEAN) document.body.classList.add('cursor-off');
+    if (isHidden() || CLEAN) document.body.classList.add('cursor-off');
   }, 2200);
 }
-addEventListener('mousemove', activity); addEventListener('touchstart', () => { activity(); if (document.body.classList.contains('ui-hidden') && !CLEAN) toggleUI(false); }, { passive:true });
+function showEdge(ms){
+  document.body.classList.add('edge'); clearTimeout(edgeT);
+  edgeT = setTimeout(() => document.body.classList.remove('edge'), ms);
+}
+addEventListener('mousemove', e => {
+  activity();
+  const narrow = innerWidth <= 720;
+  const near = narrow ? innerHeight - e.clientY < 120 : innerWidth - e.clientX < 140;
+  if (near) showEdge(2500);
+  else if (!$('pull').matches(':hover')) { clearTimeout(edgeT); edgeT = setTimeout(() => document.body.classList.remove('edge'), 400); }
+});
+addEventListener('touchstart', e => { activity(); if (isHidden() && !e.target.closest('#pull')) showEdge(3500); }, { passive:true });
 
 addEventListener('keydown', e => {
   if (e.target.matches('input[type=text], select')) return;
@@ -891,6 +1023,7 @@ addEventListener('keydown', e => {
   else if (k === 'arrowleft' || k === 'arrowup'){ e.preventDefault(); cycle(-1); }
   else if (k === ' '){ e.preventDefault(); setAudio(!A.on); }
   else if (k === 'h'){ if (!CLEAN) toggleUI(); }
+  else if (k === 'p'){ if (!CLEAN){ setPin(!pinned); toast(pinned ? 'PANEL PINNED OPEN' : 'AUTO-HIDE ON'); } }
   else if (k === 'f'){ fullscreen(); }
   else if (k === 'i'){ S.ident = !S.ident; syncUI(); writeHash(); }
   else if (k === 't'){ S.tc = !S.tc; syncUI(); writeHash(); }
@@ -905,7 +1038,7 @@ addEventListener('hashchange', () => { readHash(); syncUI(); rebuild(); drawThum
 /* ---------------- boot ---------------- */
 readHash();
 if (CLEAN){ document.body.classList.add('clean', 'ui-hidden', 'cursor-off'); }
-buildTiles(); syncUI(); drawThumbs();
+buildTiles(); syncUI(); drawThumbs(); armHide();
 requestAnimationFrame(frame);
 setInterval(drawThumbs, 5000);
 if (document.fonts) document.fonts.ready.then(drawThumbs);
