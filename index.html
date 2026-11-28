@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06080C">
+<title>AB LIVE · Sync Test</title>
+<meta name="description" content="AB LIVE broadcast test signals — SMPTE / EBU colour bars, PLUGE, A/V sync and latency tests with line-up tone.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2306080C'/%3E%3Crect x='10' y='22' width='44' height='20' rx='4' fill='%23E3141F' transform='skewX(-8)'/%3E%3Ctext x='33' y='38' font-family='Arial Narrow,Arial,sans-serif' font-weight='800' font-style='italic' font-size='15' fill='%23fff' text-anchor='middle'%3ELIVE%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* AB LIVE design pack: near-black broadcast canvas with blue studio glow, red LIVE accent,
+   Barlow Condensed display, Barlow body, JetBrains Mono for data & labels. */
+:root{
+  --bg:#06080C; --ink:#F2F2F2; --dim:#A9ACB2; --mute:#6E737C;
+  --red:#E3141F; --blue:#2E62B4; --line:rgba(140,170,220,.14); --line2:rgba(140,170,220,.26);
+  --card:rgba(255,255,255,.035); --card2:rgba(255,255,255,.07);
+  --disp:'Barlow Condensed','Arial Narrow',sans-serif; --body:'Barlow',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:var(--body);overflow:hidden}
+canvas#cv{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+body.cursor-off, body.cursor-off *{cursor:none!important}
+
+#panel{position:fixed;top:0;right:0;bottom:0;width:360px;z-index:10;overflow-y:auto;overscroll-behavior:contain;
+  background:
+    radial-gradient(120% 60% at 90% 0%, rgba(46,98,180,.30) 0%, rgba(20,44,92,.14) 40%, rgba(6,8,12,0) 75%),
+    radial-gradient(90% 50% at 0% 100%, rgba(28,62,124,.24) 0%, rgba(6,8,12,0) 65%),
+    rgba(6,8,12,.94);
+  border-left:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  transition:transform .28s cubic-bezier(.2,.8,.2,1);scrollbar-width:thin;scrollbar-color:#2a3242 transparent}
+body.ui-hidden #panel{transform:translateX(105%)}
+body.clean #panel, body.clean #reveal, body.clean #toast{display:none!important}
+
+.head{padding:20px 20px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2;
+  background:linear-gradient(180deg, rgba(8,11,17,.98) 70%, rgba(8,11,17,.85));}
+.wm{display:flex;align-items:center;gap:6px;font-family:var(--disp);font-weight:800;font-size:30px;line-height:1;letter-spacing:.02em}
+.wm .live{display:block;padding:3px 7px 2px;border-radius:3px;background:var(--red);color:#fff;font-style:italic;font-size:23px}
+.wm-tag{margin-top:5px;font-family:var(--disp);font-weight:600;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim)}
+.headrow{display:flex;justify-content:space-between;align-items:flex-start}
+.iconbtn{appearance:none;border:1px solid var(--line2);background:var(--card);color:var(--dim);width:34px;height:34px;border-radius:8px;
+  display:grid;place-items:center;cursor:pointer;font-size:15px}
+.iconbtn:hover{color:#fff;background:var(--card2)}
+.tally{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:5px 9px 4px;border-radius:5px;background:var(--card);border:1px solid var(--line);
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:#3a404b}
+.chip.on .dot{background:var(--red);box-shadow:0 0 8px var(--red)}
+.chip.on{color:var(--ink)}
+
+.sec{padding:16px 20px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0 0 12px;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-weight:500;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+.sec h3::before{content:"";width:3px;height:11px;background:var(--red);border-radius:1px}
+.grp{font-family:var(--disp);font-weight:600;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);margin:12px 0 7px}
+.grp:first-of-type{margin-top:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{appearance:none;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px;cursor:pointer;text-align:left;color:var(--ink);
+  transition:border-color .15s, background .15s}
+.tile:hover{border-color:var(--line2);background:var(--card2)}
+.tile.sel{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
+.tile canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:4px;background:#000}
+.tile span{display:block;padding:6px 3px 2px;font-family:var(--disp);font-weight:600;font-size:14px;letter-spacing:.03em;line-height:1.1}
+.tile small{display:block;padding:0 3px 2px;font-family:var(--mono);font-size:9.5px;color:var(--mute);letter-spacing:.04em}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.sw{appearance:none;width:34px;height:34px;border-radius:6px;border:1px solid var(--line2);cursor:pointer;padding:0}
+.sw.sel{outline:2px solid var(--red);outline-offset:2px}
+.sw input{opacity:0;width:100%;height:100%;cursor:pointer}
+
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 0}
+.row label,.lbl{font-size:13.5px;color:var(--ink);font-weight:500}
+.row .hint{font-family:var(--mono);font-size:10px;color:var(--mute)}
+select,input[type=text]{appearance:none;background:#0c1018;border:1px solid var(--line2);color:var(--ink);border-radius:6px;padding:7px 10px;
+  font-family:var(--body);font-size:13px;min-width:0}
+select{padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+  background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px;background-repeat:no-repeat;cursor:pointer}
+select:focus,input:focus{outline:none;border-color:var(--blue)}
+input[type=text]{width:100%}
+.row select{width:170px}
+.btn{appearance:none;border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:7px;padding:9px 12px;cursor:pointer;
+  font-family:var(--disp);font-weight:700;font-size:14px;letter-spacing:.08em;text-transform:uppercase}
+.btn:hover{background:rgba(255,255,255,.11)}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.red:hover{filter:brightness(1.1)}
+.btn.block{width:100%}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.switch{position:relative;width:38px;height:22px;flex:none}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;z-index:1}
+.switch i{position:absolute;inset:0;border-radius:11px;background:#1b212c;border:1px solid var(--line2);transition:.15s}
+.switch i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--dim);transition:.15s}
+.switch input:checked + i{background:var(--red);border-color:var(--red)}
+.switch input:checked + i::after{left:19px;background:#fff}
+input[type=range]{width:100%;accent-color:var(--red)}
+.offrow{display:flex;align-items:center;gap:8px}
+.readout{font-family:var(--mono);font-size:12px;color:var(--ink);min-width:74px;text-align:right}
+.meters{display:grid;gap:5px;margin-top:12px}
+.meter{display:grid;grid-template-columns:14px 1fr 54px;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;color:var(--dim)}
+.bar{height:8px;border-radius:2px;background:#11161f;position:relative;overflow:hidden}
+.bar b{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#2fbf6a 0%,#2fbf6a 70%,#e8c32a 85%,var(--red) 100%);background-size:var(--mw,300px) 100%}
+.bar::after{content:"";position:absolute;top:0;bottom:0;left:var(--ref,75%);width:1px;background:rgba(255,255,255,.45)}
+.note{font-size:12px;line-height:1.45;color:var(--dim);margin:8px 0 0}
+.note b{color:var(--ink);font-weight:600}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12.5px;color:var(--dim)}
+.keys kbd{font-family:var(--mono);font-size:10.5px;color:var(--ink);background:#10151e;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:2px 6px;text-align:center}
+.foot{padding:14px 20px 26px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--mute);text-transform:uppercase;display:flex;justify-content:space-between}
+
+#reveal{position:fixed;right:16px;bottom:16px;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s;
+  display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;border:1px solid var(--line2);background:rgba(6,8,12,.85);color:var(--ink);
+  font-family:var(--mono);font-size:11px;letter-spacing:.12em;cursor:pointer}
+body.ui-hidden.moving #reveal{opacity:1;pointer-events:auto}
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;z-index:20;transition:.25s;pointer-events:none;
+  padding:10px 16px;border-radius:7px;background:rgba(6,8,12,.92);border:1px solid var(--line2);font-family:var(--mono);font-size:12px;letter-spacing:.06em}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:720px){
+  #panel{width:100%;top:auto;height:62vh;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0}
+  body.ui-hidden #panel{transform:translateY(105%)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<aside id="panel" aria-label="Sync test controls">
+  <div class="head">
+    <div class="headrow">
+      <div>
+        <div class="wm"><span>AB</span><span class="live">LIVE</span></div>
+        <div class="wm-tag">Sync Test · Test Signals</div>
+      </div>
+      <button class="iconbtn" id="hideBtn" title="Hide panel (H)">✕</button>
+    </div>
+    <div class="tally">
+      <span class="chip on" id="chipPat"><span class="dot"></span><span id="chipPatTxt">—</span></span>
+      <span class="chip" id="chipAud"><span class="dot"></span><span id="chipAudTxt">Audio off</span></span>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h3>Signal</h3>
+    <div id="patterns"></div>
+    <div class="grp">Solid</div>
+    <div class="swatches" id="swatches"></div>
+  </div>
+
+  <div class="sec">
+    <h3>Audio</h3>
+    <button class="btn red block" id="audioBtn">Enable audio</button>
+    <div class="row"><label for="aMode">Source</label>
+      <select id="aMode">
+        <option value="auto">Auto (follows signal)</option>
+        <option value="off">Off</option>
+        <option value="beep">Sync beep</option>
+        <option value="tone">1 kHz line-up tone</option>
+        <option value="r49">EBU stereo ident (R49)</option>
+        <option value="glits">GLITS</option>
+        <option value="lr">Left / right check</option>
+        <option value="pink">Pink noise</option>
+      </select></div>
+    <div class="row"><label for="aLevel">Level</label>
+      <select id="aLevel">
+        <option value="-18">−18 dBFS (EBU)</option>
+        <option value="-20">−20 dBFS (SMPTE)</option>
+        <option value="-12">−12 dBFS</option>
+        <option value="-24">−24 dBFS</option>
+      </select></div>
+    <div class="row"><label for="bFreq">Beep pitch</label>
+      <select id="bFreq">
+        <option value="1000">1 kHz</option>
+        <option value="2000">2 kHz</option>
+        <option value="440">440 Hz</option>
+      </select></div>
+    <div class="meters">
+      <div class="meter"><span>L</span><div class="bar"><b id="mL"></b></div><span id="mLt">−∞</span></div>
+      <div class="meter"><span>R</span><div class="bar"><b id="mR"></b></div><span id="mRt">−∞</span></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h3>Timing</h3>
+    <div class="row"><label for="fps">Frame rate</label>
+      <select id="fps">
+        <option>23.976</option><option>24</option><option>25</option><option>29.97</option>
+        <option>30</option><option>50</option><option>59.94</option><option>60</option>
+      </select></div>
+    <div class="row"><label for="period">Sync interval</label>
+      <select id="period">
+        <option value="1000">Every 1 s</option>
+        <option value="2000">Every 2 s</option>
+        <option value="4000">Every 4 s</option>
+      </select></div>
+    <div class="row"><label for="flashLen">Flash / beep length</label>
+      <select id="flashLen">
+        <option value="1">1 frame</option>
+        <option value="2">2 frames</option>
+        <option value="3">3 frames</option>
+      </select></div>
+    <div class="lbl" style="margin-top:12px">Audio offset</div>
+    <div class="offrow">
+      <input type="range" id="offset" min="-500" max="500" step="1">
+      <span class="readout" id="offTxt">0 ms</span>
+      <button class="iconbtn" id="offReset" title="Reset offset">↺</button>
+    </div>
+    <p class="note">Shifts the audio against the picture. <b>+</b> delays audio, <b>−</b> advances it. Flashes line up to the wall clock, so every screen running this page flashes together.</p>
+  </div>
+
+  <div class="sec">
+    <h3>Overlays</h3>
+    <div class="row"><label for="ident">Ident caption</label><span class="switch"><input type="checkbox" id="ident"><i></i></span></div>
+    <input type="text" id="identText" placeholder="Ident text" maxlength="40">
+    <div class="row"><label for="identPos">Ident position</label>
+      <select id="identPos"><option value="top">Top</option><option value="centre">Centre</option><option value="bottom">Bottom</option></select></div>
+    <div class="row"><label for="tc">Timecode burn-in</label><span class="switch"><input type="checkbox" id="tc"><i></i></span></div>
+    <div class="row"><label for="safe">Safe areas</label><span class="switch"><input type="checkbox" id="safe"><i></i></span></div>
+  </div>
+
+  <div class="sec">
+    <h3>Output</h3>
+    <div class="row"><label for="levels">Levels</label>
+      <select id="levels"><option value="full">Full range (0–255)</option><option value="legal">Legal / video (16–235)</option></select></div>
+    <p class="note" style="margin-bottom:12px">Use <b>Legal</b> for SDI chains so the −2% / −4% PLUGE bars sit below black.</p>
+    <div class="btns">
+      <button class="btn" id="fsBtn">Fullscreen</button>
+      <button class="btn" id="linkBtn">Copy link</button>
+    </div>
+    <button class="btn block" id="cleanBtn" style="margin-top:8px">Copy browser-source link</button>
+    <p class="note">The browser-source link hides every control and the cursor, ready for vMix, OBS or a Chromecast.</p>
+  </div>
+
+  <div class="sec">
+    <h3>Shortcuts</h3>
+    <div class="keys">
+      <kbd>← →</kbd><span>Previous / next signal</span>
+      <kbd>Space</kbd><span>Audio on / off</span>
+      <kbd>H</kbd><span>Hide / show panel</span>
+      <kbd>F</kbd><span>Fullscreen</span>
+      <kbd>I</kbd><span>Ident on / off</span>
+      <kbd>T</kbd><span>Timecode on / off</span>
+      <kbd>S</kbd><span>Safe areas on / off</span>
+      <kbd>[ ]</kbd><span>Audio offset −1 / +1 frame</span>
+    </div>
+  </div>
+  <div class="foot"><span>sync.ablive.tech</span><span>AB LIVE · Bristol</span></div>
+</aside>
+
+<button id="reveal"><span>☰</span> CONTROLS · H</button>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------------- state ---------------- */
+const DEFAULTS = {
+  p:'smpte-hd', audio:'auto', level:-18, bf:1000, fps:'25', period:1000, fl:1, off:0,
+  ident:true, it:'SYNC TEST', ip:'top', tc:false, safe:false, lv:'full', col:'#2E62B4'
+};
+const S = Object.assign({}, DEFAULTS);
+let CLEAN = false;
+
+function readHash(){
+  const q = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
+  Object.assign(S, DEFAULTS); CLEAN = false;
+  for (const [k,v] of q){
+    if (k === 'clean'){ CLEAN = v !== '0'; continue; }
+    if (!(k in DEFAULTS)) continue;
+    const d = DEFAULTS[k];
+    S[k] = typeof d === 'boolean' ? (v === '1' || v === 'true') : typeof d === 'number' ? (Number(v) || 0) : v;
+  }
+}
+function buildQuery(clean){
+  const q = new URLSearchParams();
+  for (const k in DEFAULTS){
+    if (S[k] === DEFAULTS[k]) continue;
+    q.set(k, typeof S[k] === 'boolean' ? (S[k] ? '1':'0') : String(S[k]));
+  }
+  if (clean) q.set('clean','1');
+  return q.toString();
+}
+let hashTimer;
+function writeHash(){
+  clearTimeout(hashTimer);
+  hashTimer = setTimeout(() => {
+    const s = buildQuery(CLEAN);
+    history.replaceState(null, '', s ? '#' + s : location.pathname);
+  }, 150);
+}
+
+/* ---------------- time helpers ---------------- */
+const nowWall = () => performance.timeOrigin + performance.now();
+function fpsInfo(){
+  const f = parseFloat(S.fps);
+  const nominal = Math.round(f);
+  const exact = (f % 1 !== 0) ? nominal * 1000 / 1001 : f;
+  const drop = S.fps === '29.97' || S.fps === '59.94';
+  return { nominal, exact, drop, fd: 1000 / exact };
+}
+const pad = (n, l=2) => String(n).padStart(l, '0');
+function timecode(ms){
+  const { nominal, exact, drop } = fpsInfo();
+  const d = new Date(ms);
+  const mid = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  let fn = Math.floor((ms - mid) / 1000 * exact);
+  if (drop){
+    const D = nominal === 30 ? 2 : 4;
+    const per10 = Math.round(exact * 600), perMin = nominal * 60 - D;
+    const d10 = Math.floor(fn / per10), m = fn % per10;
+    fn += D * 9 * d10 + (m > D ? D * Math.floor((m - D) / perMin) : 0);
+  }
+  const ff = fn % nominal, ss = Math.floor(fn / nominal) % 60,
+        mm = Math.floor(fn / (nominal * 60)) % 60, hh = Math.floor(fn / (nominal * 3600)) % 24;
+  return `${pad(hh)}:${pad(mm)}:${pad(ss)}${drop ? ';' : ':'}${pad(ff)}`;
+}
+const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function clockStr(ms, withMs){
+  const d = new Date(ms);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` + (withMs ? '.' + pad(d.getMilliseconds(),3) : '');
+}
+function dateStr(ms){ const d = new Date(ms); return `${pad(d.getDate())} ${MON[d.getMonth()]} ${d.getFullYear()}`; }
+
+/* ---------------- colour / levels ---------------- */
+function lvByte(p){
+  const v = S.lv === 'legal' ? (16 + 219 * p) : 255 * p;
+  return Math.max(0, Math.min(255, Math.round(v)));
+}
+const C = (r, g = r, b = r) => `rgb(${lvByte(r)},${lvByte(g)},${lvByte(b)})`;
+function rect(g, x0, y0, x1, y1, c){
+  const X0 = Math.round(x0), Y0 = Math.round(y0), X1 = Math.round(x1), Y1 = Math.round(y1);
+  g.fillStyle = c; g.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+}
+function hbars(g, x0, x1, y0, y1, cols){
+  const w = (x1 - x0) / cols.length;
+  cols.forEach((c, i) => rect(g, x0 + i * w, y0, x0 + (i + 1) * w, y1, c));
+}
+function segs(g, x, y0, y1, list){ // list of [width, colour]
+  for (const [w, c] of list){ rect(g, x, y0, x + w, y1, c); x += w; }
+  return x;
+}
+function smoke(g, W, H){
+  g.fillStyle = '#06080C'; g.fillRect(0, 0, W, H);
+  let r = g.createRadialGradient(W * .82, H * .2, 0, W * .82, H * .2, Math.max(W, H) * .75);
+  r.addColorStop(0, 'rgba(46,98,180,.34)'); r.addColorStop(.45, 'rgba(20,44,92,.16)'); r.addColorStop(1, 'rgba(6,8,12,0)');
+  g.fillStyle = r; g.fillRect(0, 0, W, H);
+  r = g.createRadialGradient(W * .06, H * 1.05, 0, W * .06, H * 1.05, Math.max(W, H) * .55);
+  r.addColorStop(0, 'rgba(28,62,124,.28)'); r.addColorStop(1, 'rgba(6,8,12,0)');
+  g.fillStyle = r; g.fillRect(0, 0, W, H);
+}
+const F = {
+  disp: (px, w = 700) => `${w} ${px}px "Barlow Condensed", "Arial Narrow", sans-serif`,
+  dispI: px => `italic 800 ${px}px "Barlow Condensed", "Arial Narrow", sans-serif`,
+  mono: (px, w = 500) => `${w} ${px}px "JetBrains Mono", ui-monospace, monospace`,
+};
+const RED = '#E3141F';
+
+/* bar colour sets, signal levels 0..1 */
+const B75 = [[.75,.75,.75],[.75,.75,0],[0,.75,.75],[0,.75,0],[.75,0,.75],[.75,0,0],[0,0,.75]];
+const cc = a => C(a[0], a[1], a[2]);
+
+/* sync phase: ms since nearest beep (negative = before) */
+function syncPhase(t){
+  const P = S.period;
+  const ph = ((t % P) + P) % P;
+  return { ph, d: ph < P / 2 ? ph : ph - P, P };
+}
+
+/* ---------------- patterns ---------------- */
+const PATTERNS = [
+  { id:'smpte-hd', group:'Colour bars', name:'SMPTE HD', sub:'RP 219 · 16:9', draw(g, W, H){
+      const d = W / 8, c = (W - 2 * d) / 7;
+      const y1 = H * 7 / 12, y2 = H * 8 / 12, y3 = H * 9 / 12;
+      rect(g, 0, 0, d, y1, C(.4)); hbars(g, d, W - d, 0, y1, B75.map(cc)); rect(g, W - d, 0, W, y1, C(.4));
+      rect(g, 0, y1, d, y2, C(0,1,1)); rect(g, d, y1, W - d, y2, C(.75)); rect(g, W - d, y1, W, y2, C(0,0,1));
+      rect(g, 0, y2, d, y3, C(1,1,0));
+      const gr = g.createLinearGradient(d, 0, W - d, 0); gr.addColorStop(0, C(0)); gr.addColorStop(1, C(1));
+      rect(g, d, y2, W - d, y3, gr); rect(g, W - d, y2, W, y3, C(1,0,0));
+      rect(g, 0, y3, d, H, C(.15));
+      segs(g, d, y3, H, [[1.5*c,C(0)],[2*c,C(1)],[5/6*c,C(0)],[c/3,C(-.02)],[c/3,C(0)],[c/3,C(.02)],[c/3,C(0)],[c/3,C(.04)],[c,C(0)]]);
+      rect(g, W - d, y3, W, H, C(.15));
+  }},
+  { id:'smpte-sd', group:'Colour bars', name:'SMPTE SD', sub:'ECR 1-1978 · PLUGE', draw(g, W, H){
+      const y1 = H * .67, y2 = H * .75, bw = W / 7;
+      hbars(g, 0, W, 0, y1, B75.map(cc));
+      hbars(g, 0, W, y1, y2, [[0,0,.75],[0,0,0],[.75,0,.75],[0,0,0],[0,.75,.75],[0,0,0],[.75,.75,.75]].map(cc));
+      const x = segs(g, 0, y2, H, [[bw*1.25,C(0,.129,.298)],[bw*1.25,C(1)],[bw*1.25,C(.196,0,.416)],[bw*1.25,C(0)]]);
+      segs(g, x, y2, H, [[bw/3,C(-.04)],[bw/3,C(0)],[bw/3,C(.04)],[bw,C(0)]]);
+  }},
+  { id:'ebu', group:'Colour bars', name:'EBU Bars', sub:'100/0/75/0', draw(g, W, H){
+      hbars(g, 0, W, 0, H, [[1,1,1], ...B75.slice(1), [0,0,0]].map(cc));
+  }},
+  { id:'bars100', group:'Colour bars', name:'100% Bars', sub:'100/0/100/0', draw(g, W, H){
+      hbars(g, 0, W, 0, H, [[1,1,1],[1,1,0],[0,1,1],[0,1,0],[1,0,1],[1,0,0],[0,0,1],[0,0,0]].map(cc));
+  }},
+  { id:'bars75', group:'Colour bars', name:'75% Bars', sub:'75/0/75/0', draw(g, W, H){
+      hbars(g, 0, W, 0, H, [...B75, [0,0,0]].map(cc));
+  }},
+  { id:'split', group:'Colour bars', name:'Split Field', sub:'75% over 100%', draw(g, W, H){
+      hbars(g, 0, W, 0, H * .67, [[1,1,1], ...B75.slice(1), [0,0,0]].map(cc));
+      hbars(g, 0, W, H * .67, H, [[1,1,1],[1,1,0],[0,1,1],[0,1,0],[1,0,1],[1,0,0],[0,0,1],[0,0,0]].map(cc));
+  }},
+  { id:'pluge', group:'Colour bars', name:'PLUGE', sub:'BT.814 style', draw(g, W, H){
+      rect(g, 0, 0, W, H, C(0));
+      const sw = W * .055, y0 = H * .18, y1 = H * .82;
+      [[.16,-.04],[.28,-.02],[.40,.02],[.52,.04]].forEach(([x, v]) => rect(g, W * x, y0, W * x + sw, y1, C(v)));
+      const px = W * .72, pw = W * .14, ph = (y1 - y0) / 4;
+      [1, .75, .5, .25].forEach((v, i) => rect(g, px, y0 + i * ph, px + pw, y0 + (i + 1) * ph, C(v)));
+  }},
+
+  { id:'sync-flash', group:'Sync', name:'Flash + Beep', sub:'Full-field flash', live:true, draw(g, W, H, t){
+      const { ph, P } = syncPhase(t), { fd } = fpsInfo();
+      const on = ph < fd * S.fl;
+      g.fillStyle = on ? C(1) : C(0); g.fillRect(0, 0, W, H);
+      if (on) return;
+      const s = H / 1080, cx = W / 2, cy = H / 2, R = H * .18;
+      g.lineWidth = Math.max(1, 6 * s);
+      g.strokeStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ph / P); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.45)'; g.font = F.mono(Math.max(8, 26 * s)); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(((P - ph) / 1000).toFixed(2), cx, cy);
+  }},
+  { id:'sync-sweep', group:'Sync', name:'Frame Offset', sub:'Read A/V offset in frames', live:true, draw(g, W, H, t){
+      const s = H / 1080, { fd, exact } = fpsInfo(), { d } = syncPhase(t);
+      g.fillStyle = '#06080C'; g.fillRect(0, 0, W, H);
+      const N = 10, sp = W * .84 / (2 * N + 1), cx = W / 2, ty = H * .56;
+      const k = Math.floor(d / fd), pos = d / fd;
+      // flash target
+      const fr = H * .1, fy = H * .32;
+      g.beginPath(); g.arc(cx, fy, fr, 0, Math.PI * 2);
+      g.fillStyle = k === 0 || (k > 0 && k < S.fl) ? '#fff' : '#141922'; g.fill();
+      // boxes
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let i = -N; i <= N; i++){
+        const x = cx + (i - .5) * sp, lit = i === k;
+        g.fillStyle = lit ? (i === 0 ? RED : '#fff') : (i === 0 ? 'rgba(227,20,31,.18)' : '#121722');
+        g.fillRect(Math.round(x + sp * .08), Math.round(ty - sp * .45), Math.round(sp * .84), Math.round(sp * .9));
+        g.fillStyle = lit ? (i === 0 ? '#fff' : '#06080C') : (i === 0 ? '#ff6b72' : '#5d6470');
+        g.font = F.disp(Math.max(7, sp * .42), 700);
+        g.fillText(i > 0 ? '+' + i : String(i), x + sp * .5, ty + 1);
+      }
+      // sweep marker
+      if (Math.abs(pos) <= N + .5){
+        const mx = cx + pos * sp;
+        g.fillStyle = '#fff'; g.fillRect(Math.round(mx - 2 * s), Math.round(ty + sp * .62), Math.max(1, Math.round(4 * s)), Math.round(sp * .5));
+      }
+      g.fillStyle = '#A9ACB2'; g.font = F.mono(Math.max(6, 22 * s), 500);
+      g.fillText(`LISTEN FOR THE BEEP · READ THE LIT BOX`, cx, H * .75);
+      g.fillStyle = '#6E737C'; g.font = F.mono(Math.max(6, 18 * s), 400);
+      g.fillText(`− AUDIO EARLY   ·   + AUDIO LATE   ·   1 BOX = 1 FRAME = ${(1000 / exact).toFixed(1)} MS @ ${S.fps}`, cx, H * .80);
+  }},
+  { id:'sync-clock', group:'Sync', name:'Sweep Clock', sub:'Hand hits 12 on the beep', live:true, draw(g, W, H, t){
+      const s = H / 1080, { fd, exact } = fpsInfo(), { ph, P } = syncPhase(t);
+      smoke(g, W, H);
+      const cx = W / 2, cy = H / 2, R = H * .38;
+      const frames = Math.round(P / 1000 * exact), on = ph < fd * S.fl;
+      g.beginPath(); g.arc(cx, cy, R * .78, 0, Math.PI * 2); g.fillStyle = on ? '#fff' : 'rgba(6,8,12,.7)'; g.fill();
+      for (let i = 0; i < frames; i++){
+        const a = -Math.PI / 2 + i / frames * Math.PI * 2, sec = i % Math.round(exact) === 0;
+        const r0 = R * (sec ? .84 : .9);
+        g.strokeStyle = i === 0 ? RED : sec ? '#F2F2F2' : 'rgba(169,172,178,.55)';
+        g.lineWidth = Math.max(1, (i === 0 ? 8 : sec ? 5 : 2) * s);
+        g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.stroke();
+      }
+      const a = -Math.PI / 2 + ph / P * Math.PI * 2;
+      g.strokeStyle = RED; g.lineWidth = Math.max(1.5, 7 * s); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * R * .97, cy + Math.sin(a) * R * .97); g.stroke(); g.lineCap = 'butt';
+      g.beginPath(); g.arc(cx, cy, 12 * s, 0, Math.PI * 2); g.fillStyle = RED; g.fill();
+      g.fillStyle = on ? '#06080C' : '#A9ACB2'; g.font = F.mono(Math.max(6, 30 * s), 600); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(`FRAME ${pad(Math.floor(ph / fd) % Math.max(1, frames))}`, cx, cy + R * .4);
+  }},
+  { id:'latency', group:'Sync', name:'Latency Clock', sub:'Photograph source + dest', live:true, draw(g, W, H, t){
+      const s = H / 1080, { fd, nominal, exact } = fpsInfo();
+      smoke(g, W, H);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#F2F2F2'; g.font = F.mono(Math.max(8, 190 * s), 600);
+      g.fillText(timecode(t), W / 2, H * .36);
+      g.fillStyle = '#A9ACB2'; g.font = F.mono(Math.max(6, 72 * s), 500);
+      g.fillText(clockStr(t, true), W / 2, H * .55);
+      // frame dots
+      const n = nominal, msIn = ((t % 1000) + 1000) % 1000, cur = Math.floor(msIn / (1000 / exact)) % n;
+      const sp = Math.min(W * .86 / n, 60 * s), x0 = W / 2 - sp * n / 2, y = H * .7, r = sp * .32;
+      for (let i = 0; i < n; i++){
+        g.beginPath(); g.arc(x0 + (i + .5) * sp, y, r, 0, Math.PI * 2);
+        g.fillStyle = i === cur ? RED : i < cur ? 'rgba(242,242,242,.55)' : '#1a2030'; g.fill();
+      }
+      // scan bar
+      const by = H * .86, bh = H * .06;
+      g.fillStyle = '#0d1119'; g.fillRect(0, by, W, bh);
+      for (let i = 0; i <= 10; i++){ g.fillStyle = '#2a3242'; g.fillRect(Math.round(W * i / 10) - 1, by, 2, bh); }
+      g.fillStyle = '#fff'; g.fillRect(Math.round(msIn / 1000 * W - 4 * s), by, Math.max(2, Math.round(8 * s)), bh);
+  }},
+
+  { id:'grey11', group:'Test', name:'Greyscale', sub:'11-step 0–100%', draw(g, W, H){
+      hbars(g, 0, W, 0, H, Array.from({ length: 11 }, (_, i) => C(i / 10)));
+  }},
+  { id:'ramp', group:'Test', name:'Luma Ramp', sub:'Ramp + 21 steps', draw(g, W, H){
+      const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, C(0)); gr.addColorStop(1, C(1));
+      rect(g, 0, 0, W, H / 2, gr);
+      hbars(g, 0, W, H / 2, H, Array.from({ length: 21 }, (_, i) => C(i / 20)));
+  }},
+  { id:'xhatch', group:'Test', name:'Crosshatch', sub:'Grid, circle, safe areas', draw(g, W, H){
+      const s = H / 1080; rect(g, 0, 0, W, H, C(0));
+      const cell = H / 9, cols = Math.round(W / cell), cw = W / cols, lw = Math.max(1, Math.round(2 * s));
+      g.fillStyle = C(1);
+      for (let i = 0; i <= cols; i++) g.fillRect(Math.min(W - lw, Math.round(i * cw - lw / 2)), 0, lw, H);
+      for (let j = 0; j <= 9; j++) g.fillRect(0, Math.min(H - lw, Math.round(j * cell - lw / 2)), W, lw);
+      g.strokeStyle = C(1); g.lineWidth = lw;
+      g.beginPath(); g.arc(W / 2, H / 2, H * .45, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(W / 2, H / 2, H * .12, 0, Math.PI * 2); g.stroke();
+      g.fillRect(W / 2 - lw * 2, H / 2 - cell * .5, lw * 4, cell); g.fillRect(W / 2 - cell * .5, H / 2 - lw * 2, cell, lw * 4);
+      drawSafe(g, W, H, true);
+      g.fillStyle = C(.75); g.font = F.mono(Math.max(6, 20 * s)); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(`${W} × ${H}`, W / 2, H / 2 + cell * 1.5);
+  }},
+  { id:'zone', group:'Test', name:'Zone Plate', sub:'Scaling / aliasing', draw(g, W, H){
+      const key = W + 'x' + H + S.lv;
+      if (!zoneCache || zoneCache.key !== key){
+        const img = g.createImageData(W, H), dta = img.data, rmax = Math.hypot(W / 2, H / 2), k = Math.PI * .5 / rmax;
+        const lo = lvByte(0), hi = lvByte(1);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+          const dx = x - W / 2, dy = y - H / 2, v = .5 + .5 * Math.cos(k * (dx * dx + dy * dy));
+          const b = lo + (hi - lo) * v, o = (y * W + x) * 4;
+          dta[o] = dta[o + 1] = dta[o + 2] = b; dta[o + 3] = 255;
+        }
+        zoneCache = { key, img };
+      }
+      g.putImageData(zoneCache.img, 0, 0);
+  }},
+];
+let zoneCache = null;
+const SOLIDS = [
+  { id:'black', name:'Black', v:[0,0,0] }, { id:'white', name:'White 100%', v:[1,1,1] }, { id:'grey', name:'Grey 50%', v:[.5,.5,.5] },
+  { id:'red', name:'Red', v:[1,0,0] }, { id:'green', name:'Green', v:[0,1,0] }, { id:'blue', name:'Blue', v:[0,0,1] },
+  { id:'cyan', name:'Cyan', v:[0,1,1] }, { id:'magenta', name:'Magenta', v:[1,0,1] }, { id:'yellow', name:'Yellow', v:[1,1,0] },
+];
+SOLIDS.forEach(o => PATTERNS.push({ id:o.id, group:'Solid', name:o.name, solid:true, draw(g, W, H){ rect(g, 0, 0, W, H, C(...o.v)); } }));
+PATTERNS.push({ id:'custom', group:'Solid', name:'Custom colour', solid:true, draw(g, W, H){ g.fillStyle = S.col; g.fillRect(0, 0, W, H); } });
+const byId = id => PATTERNS.find(p => p.id === id) || PATTERNS[0];
+
+/* ---------------- overlays ---------------- */
+function drawSafe(g, W, H, onPattern){
+  const s = H / 1080, lw = Math.max(1, Math.round(2 * s));
+  g.save(); g.lineWidth = lw;
+  const box = (f, col, label, outside) => {
+    const x = W * (1 - f) / 2, y = H * (1 - f) / 2;
+    g.strokeStyle = col; g.setLineDash([]); g.strokeRect(Math.round(x) + .5, Math.round(y) + .5, Math.round(W * f), Math.round(H * f));
+    g.fillStyle = col; g.font = F.mono(Math.max(6, 16 * s), 500); g.textAlign = 'right'; g.textBaseline = outside ? 'bottom' : 'top';
+    g.fillText(label, x + W * f - 8 * s, outside ? y - 3 * s : y + 6 * s);
+  };
+  box(.93, onPattern ? '#E8C32A' : 'rgba(232,195,42,.9)', 'ACTION 93%', true);
+  box(.90, onPattern ? '#3FC8E8' : 'rgba(63,200,232,.9)', 'GRAPHICS 90%');
+  if (W / H > 1.5){ // 4:3 centre cut
+    const w43 = H * 4 / 3, x = (W - w43) / 2;
+    g.strokeStyle = 'rgba(80,220,120,.9)'; g.setLineDash([10 * s, 8 * s]);
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.moveTo(x + w43, 0); g.lineTo(x + w43, H); g.stroke();
+  }
+  if (!onPattern){
+    g.setLineDash([]); g.strokeStyle = 'rgba(255,255,255,.8)';
+    g.beginPath(); g.moveTo(W / 2 - 30 * s, H / 2); g.lineTo(W / 2 + 30 * s, H / 2); g.moveTo(W / 2, H / 2 - 30 * s); g.lineTo(W / 2, H / 2 + 30 * s); g.stroke();
+  }
+  g.restore();
+}
+function drawIdent(g, W, H, t){
+  const s = H / 1080, text = (S.it || '').toUpperCase().trim() || 'SYNC TEST';
+  const bh = 70 * s, subH = 34 * s, padX = 22 * s, acc = 10 * s;
+  g.save(); g.textBaseline = 'middle';
+  // brand block
+  g.font = F.disp(46 * s, 800); const abW = g.measureText('AB').width;
+  g.font = F.dispI(36 * s); const liveW = g.measureText('LIVE').width + 16 * s;
+  const brandW = padX + abW + 7 * s + liveW + padX;
+  g.font = F.disp(46 * s, 700); const capW = g.measureText(text).width + padX * 2;
+  const { exact } = fpsInfo();
+  const sub = `${dateStr(t)}  ·  ${clockStr(t)}  ·  ${S.fps} FPS  ·  ${W}×${H}`;
+  g.font = F.mono(17 * s, 500); const subW = g.measureText(sub).width + 44 * s;
+  const total = Math.max(acc + brandW + capW, subW);
+  const x = Math.round(W / 2 - total / 2);
+  const y = S.ip === 'centre' ? Math.round(H / 2 - (bh + subH) / 2) : S.ip === 'bottom' ? Math.round(H * .95 - bh - subH - (S.tc ? 70 * s : 0)) : Math.round(H * .065);
+  g.fillStyle = RED; g.fillRect(x, y, Math.round(acc), Math.round(bh));
+  g.fillStyle = '#06080C'; g.fillRect(x + Math.round(acc), y, Math.round(brandW), Math.round(bh));
+  g.fillStyle = '#F2F2F2'; g.font = F.disp(46 * s, 800); g.textAlign = 'left';
+  g.fillText('AB', x + acc + padX, y + bh / 2 + 2 * s);
+  const lx = x + acc + padX + abW + 7 * s;
+  g.fillStyle = RED; roundRect(g, lx, y + bh / 2 - 21 * s, liveW, 40 * s, 4 * s); g.fill();
+  g.fillStyle = '#fff'; g.font = F.dispI(36 * s); g.fillText('LIVE', lx + 7 * s, y + bh / 2 + 1.5 * s);
+  const cx0 = x + acc + brandW;
+  g.fillStyle = '#F2F2F2'; g.fillRect(Math.round(cx0), y, Math.round(total - acc - brandW), Math.round(bh));
+  g.fillStyle = '#06080C'; g.font = F.disp(46 * s, 700); g.fillText(text, cx0 + padX, y + bh / 2 + 2 * s);
+  // sub strip
+  g.fillStyle = 'rgba(6,8,12,.92)'; g.fillRect(x, y + Math.round(bh), Math.round(total), Math.round(subH));
+  g.fillStyle = RED; g.beginPath(); g.arc(x + 20 * s, y + bh + subH / 2, 5 * s, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#D9DADC'; g.font = F.mono(17 * s, 500); g.fillText(sub, x + 34 * s, y + bh + subH / 2 + 1 * s);
+  g.restore();
+}
+function drawTC(g, W, H, t){
+  const s = H / 1080, txt = timecode(t);
+  g.save(); g.font = F.mono(54 * s, 600); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = g.measureText(txt).width + 44 * s, h = 76 * s, x = W / 2 - w / 2, y = H * .95 - h;
+  g.fillStyle = 'rgba(0,0,0,.85)'; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  g.fillStyle = RED; g.fillRect(Math.round(x), Math.round(y), Math.round(6 * s), Math.round(h));
+  g.fillStyle = '#fff'; g.fillText(txt, W / 2 + 3 * s, y + h / 2 + 2 * s);
+  g.restore();
+}
+function roundRect(g, x, y, w, h, r){
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+/* ---------------- render ---------------- */
+const cv = document.getElementById('cv'), g = cv.getContext('2d', { alpha:false });
+function resize(){
+  const dpr = window.devicePixelRatio || 1;
+  const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+}
+function frame(){
+  resize();
+  const W = cv.width, H = cv.height, t = nowWall(), p = byId(S.p);
+  g.setLineDash([]); g.globalAlpha = 1;
+  p.draw(g, W, H, t);
+  if (S.safe && p.id !== 'xhatch') drawSafe(g, W, H, false);
+  const isFlash = p.id === 'sync-flash' && syncPhase(t).ph < fpsInfo().fd * S.fl;
+  if (S.ident && !isFlash) drawIdent(g, W, H, t);
+  if (S.tc && p.id !== 'latency' && !isFlash) drawTC(g, W, H, t);
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- audio ---------------- */
+const A = { ctx:null, master:null, voice:null, schedTo:0, analL:null, analR:null, on:false };
+const amp = () => Math.pow(10, S.level / 20);
+function audioMode(){
+  if (S.audio !== 'auto') return S.audio;
+  const grp = byId(S.p).group;
+  return grp === 'Sync' ? 'beep' : grp === 'Colour bars' ? 'tone' : 'off';
+}
+function wallToCtx(Wms){
+  const ctx = A.ctx;
+  if (ctx.getOutputTimestamp){
+    const ts = ctx.getOutputTimestamp();
+    if (ts && ts.performanceTime > 0) return ts.contextTime + (Wms - (performance.timeOrigin + ts.performanceTime)) / 1000;
+  }
+  return ctx.currentTime + (Wms - nowWall()) / 1000 - (ctx.outputLatency || ctx.baseLatency || 0);
+}
+function initAudio(){
+  if (A.ctx) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  A.ctx = new AC({ latencyHint:'interactive' });
+  A.master = A.ctx.createGain(); A.master.gain.value = 1;
+  A.master.channelCount = 2; A.master.channelCountMode = 'explicit'; A.master.channelInterpretation = 'speakers';
+  A.master.connect(A.ctx.destination);
+  const sp = A.ctx.createChannelSplitter(2); A.master.connect(sp);
+  A.analL = A.ctx.createAnalyser(); A.analR = A.ctx.createAnalyser();
+  A.analL.fftSize = A.analR.fftSize = 2048;
+  sp.connect(A.analL, 0); sp.connect(A.analR, 1);
+  setInterval(tick, 25);
+  meterLoop();
+}
+function stopVoice(){
+  if (!A.voice) return;
+  try { A.voice.stop(); } catch(e){}
+  A.voice = null;
+}
+function gatedTone(events, cycle){ // events: [chan, offMs, onMs] inside each cycle
+  const ctx = A.ctx, osc = ctx.createOscillator(); osc.frequency.value = 1000;
+  const gL = ctx.createGain(), gR = ctx.createGain(), mg = ctx.createChannelMerger(2);
+  const a = amp(), now = nowWall() - S.off;
+  const isOff = ch => events.some(([c, off, on]) => c === ch && (((now - off) % cycle) + cycle) % cycle < on - off);
+  gL.gain.value = isOff(0) ? 0 : a; gR.gain.value = isOff(1) ? 0 : a;
+  osc.connect(gL); osc.connect(gR); gL.connect(mg, 0, 0); gR.connect(mg, 0, 1); mg.connect(A.master); osc.start();
+  const nodes = [gL, gR];
+  return {
+    schedule(from, to){
+      const c0 = Math.floor((from - S.off) / cycle) - 1, c1 = Math.ceil((to - S.off) / cycle);
+      for (let c = c0; c <= c1; c++) for (const [ch, off, on] of events){
+        const tOff = c * cycle + off + S.off, tOn = c * cycle + on + S.off;
+        if (tOff > from && tOff <= to) ramp(nodes[ch], tOff, a, 0);
+        if (tOn > from && tOn <= to) ramp(nodes[ch], tOn, 0, a);
+      }
+    },
+    stop(){ osc.stop(); osc.disconnect(); mg.disconnect(); }
+  };
+}
+function ramp(node, Wms, from, to){
+  const c = wallToCtx(Wms); if (c < A.ctx.currentTime + .005) return;
+  node.gain.setValueAtTime(from, c - .004); node.gain.linearRampToValueAtTime(to, c);
+}
+function buildVoice(){
+  stopVoice();
+  if (!A.ctx || !A.on) return;
+  const ctx = A.ctx, mode = audioMode(), a = amp();
+  A.schedTo = nowWall() + 20;
+  if (mode === 'off') return;
+  if (mode === 'tone' || mode === 'r49' || mode === 'glits' || mode === 'lr'){
+    const def = {
+      tone:  [[], 1000],
+      r49:   [[[0, 0, 250]], 3000],
+      glits: [[[0, 0, 250], [1, 500, 750], [1, 1000, 1250]], 4000],
+      lr:    [[[0, 900, 2000], [1, -100, 1000]], 2000],
+    }[mode];
+    A.voice = gatedTone(def[0], def[1]);
+    return;
+  }
+  if (mode === 'pink'){
+    const len = ctx.sampleRate * 6, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++){
+      const d = buf.getChannelData(ch); let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+      for (let i = 0; i < len; i++){
+        const w = Math.random() * 2 - 1;
+        b0 = .99886*b0 + w*.0555179; b1 = .99332*b1 + w*.0750759; b2 = .96900*b2 + w*.1538520;
+        b3 = .86650*b3 + w*.3104856; b4 = .55000*b4 + w*.5329522; b5 = -.7616*b5 - w*.0168980;
+        d[i] = (b0+b1+b2+b3+b4+b5+b6 + w*.5362) * .11; b6 = w * .115926;
+      }
+      // normalise to target RMS
+      let sum = 0; for (let i = 0; i < len; i++) sum += d[i] * d[i];
+      const k = (a / Math.SQRT2) / Math.sqrt(sum / len); for (let i = 0; i < len; i++) d[i] *= k;
+    }
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(A.master); src.start();
+    A.voice = { schedule(){}, stop(){ src.stop(); src.disconnect(); } };
+    return;
+  }
+  if (mode === 'beep'){
+    const live = new Set();
+    A.voice = {
+      schedule(from, to){
+        const P = S.period, len = fpsInfo().fd * S.fl / 1000;
+        for (let k = Math.floor((from - S.off) / P) + 1; k * P + S.off <= to; k++){
+          const W = k * P + S.off; if (W <= from) continue;
+          const c = wallToCtx(W); if (c < ctx.currentTime + .005) continue;
+          const o = ctx.createOscillator(), gg = ctx.createGain();
+          o.frequency.value = S.bf; gg.gain.value = 0;
+          gg.gain.setValueAtTime(0, c); gg.gain.linearRampToValueAtTime(a, c + .002);
+          gg.gain.setValueAtTime(a, c + len - .002); gg.gain.linearRampToValueAtTime(0, c + len);
+          o.connect(gg); gg.connect(A.master); o.start(c); o.stop(c + len + .01);
+          live.add(o); o.onended = () => { live.delete(o); gg.disconnect(); };
+        }
+      },
+      stop(){ live.forEach(o => { try { o.stop(); } catch(e){} }); live.clear(); }
+    };
+  }
+}
+function tick(){
+  if (!A.voice || !A.on) return;
+  const ahead = document.hidden ? 1500 : 250, to = nowWall() + ahead;
+  if (to > A.schedTo){ A.voice.schedule(A.schedTo, to); A.schedTo = to; }
+}
+async function setAudio(on){
+  if (on){ initAudio(); try { await A.ctx.resume(); } catch(e){} A.on = A.ctx.state === 'running'; }
+  else { A.on = false; if (A.ctx) A.ctx.suspend(); }
+  buildVoice(); updateAudioUI();
+}
+const dbOf = an => { const b = new Float32Array(an.fftSize); an.getFloatTimeDomainData(b); let pk = 0; for (const v of b) pk = Math.max(pk, Math.abs(v)); return pk > 0 ? 20 * Math.log10(pk) : -Infinity; };
+const mEls = { L:[document.getElementById('mL'), document.getElementById('mLt')], R:[document.getElementById('mR'), document.getElementById('mRt')] };
+const hold = { L:-90, R:-90 };
+function meterLoop(){
+  const MIN = -48;
+  for (const ch of ['L', 'R']){
+    let db = A.on ? dbOf(ch === 'L' ? A.analL : A.analR) : -Infinity;
+    hold[ch] = Math.max(db, hold[ch] - 1.2);
+    const v = hold[ch], [bar, txt] = mEls[ch];
+    const pct = Math.max(0, Math.min(1, (v - MIN) / -MIN)) * 100;
+    bar.style.width = pct + '%'; bar.style.backgroundSize = (pct > 0 ? 10000 / pct : 100) + '% 100%';
+    txt.textContent = v < -80 ? '−∞' : v.toFixed(1).replace('-', '−');
+  }
+  requestAnimationFrame(meterLoop);
+}
+
+/* ---------------- UI ---------------- */
+const $ = id => document.getElementById(id);
+const toast = (msg) => { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1800); };
+
+function buildTiles(){
+  const host = $('patterns'); host.innerHTML = '';
+  let grp = null, wrap = null;
+  PATTERNS.filter(p => !p.solid).forEach(p => {
+    if (p.group !== grp){
+      grp = p.group;
+      const h = document.createElement('div'); h.className = 'grp'; h.textContent = grp; host.appendChild(h);
+      wrap = document.createElement('div'); wrap.className = 'tiles'; host.appendChild(wrap);
+    }
+    const b = document.createElement('button'); b.className = 'tile'; b.dataset.p = p.id;
+    b.innerHTML = `<canvas width="224" height="126"></canvas><span>${p.name}</span><small>${p.sub || ''}</small>`;
+    b.onclick = () => setPattern(p.id);
+    wrap.appendChild(b);
+  });
+  const sw = $('swatches'); sw.innerHTML = '';
+  SOLIDS.forEach(o => {
+    const b = document.createElement('button'); b.className = 'sw'; b.dataset.p = o.id; b.title = o.name;
+    b.style.background = `rgb(${o.v.map(v => v * 255).join(',')})`;
+    b.onclick = () => setPattern(o.id); sw.appendChild(b);
+  });
+  const cb = document.createElement('label'); cb.className = 'sw'; cb.dataset.p = 'custom'; cb.title = 'Custom colour';
+  cb.style.background = `conic-gradient(red, yellow, lime, cyan, blue, magenta, red)`;
+  cb.innerHTML = `<input type="color" id="colPick">`; sw.appendChild(cb);
+  const pick = cb.querySelector('input'); pick.value = S.col;
+  pick.oninput = () => { S.col = pick.value; setPattern('custom'); };
+  pick.onclick = () => setPattern('custom');
+}
+function drawThumbs(){
+  const t = Math.floor(nowWall() / S.period) * S.period + S.period * .78;
+  document.querySelectorAll('.tile canvas').forEach(c => {
+    const p = byId(c.parentElement.dataset.p), x = c.getContext('2d');
+    if (p.id === 'zone'){ // cheap stand-in
+      const sv = zoneCache; zoneCache = null; p.draw(x, c.width, c.height, t); zoneCache = sv; return;
+    }
+    p.draw(x, c.width, c.height, t);
+  });
+}
+function syncUI(){
+  document.querySelectorAll('[data-p]').forEach(el => el.classList.toggle('sel', el.dataset.p === S.p));
+  $('chipPatTxt').textContent = byId(S.p).name;
+  $('aMode').value = S.audio; $('aLevel').value = String(S.level); $('bFreq').value = String(S.bf);
+  $('fps').value = S.fps; $('period').value = String(S.period); $('flashLen').value = String(S.fl);
+  if (+$('offset').value !== S.off) $('offset').value = S.off; $('offTxt').textContent = offLabel();
+  $('ident').checked = S.ident; if ($('identText').value !== S.it) $('identText').value = S.it; $('identPos').value = S.ip;
+  $('tc').checked = S.tc; $('safe').checked = S.safe; $('levels').value = S.lv;
+  updateAudioUI();
+}
+function offLabel(){
+  const fr = S.off / fpsInfo().fd;
+  return `${S.off > 0 ? '+' : ''}${S.off} ms` + (S.off ? ` · ${fr > 0 ? '+' : ''}${fr.toFixed(1)}f` : '');
+}
+function updateAudioUI(){
+  const on = A.on, mode = audioMode();
+  $('audioBtn').textContent = on ? 'Mute audio' : 'Enable audio';
+  $('audioBtn').classList.toggle('red', !on);
+  const names = { off:'Silent', beep:'Sync beep', tone:'1 kHz tone', r49:'EBU ident', glits:'GLITS', lr:'L / R check', pink:'Pink noise' };
+  $('chipAud').classList.toggle('on', on && mode !== 'off');
+  $('chipAudTxt').textContent = on ? `${names[mode]}${mode !== 'off' ? ' · ' + S.level + ' dBFS' : ''}`.replace('-', '−') : 'Audio off';
+}
+function setPattern(id){
+  S.p = id; syncUI(); writeHash();
+  if (A.on && S.audio === 'auto') buildVoice();
+  updateAudioUI();
+}
+function cycle(dir){
+  const list = PATTERNS.map(p => p.id), i = list.indexOf(S.p);
+  setPattern(list[(i + dir + list.length) % list.length]);
+}
+function bind(id, key, conv, after){
+  $(id).addEventListener(id === 'identText' || id === 'offset' ? 'input' : 'change', e => {
+    const el = e.target; S[key] = conv ? conv(el.type === 'checkbox' ? el.checked : el.value) : (el.type === 'checkbox' ? el.checked : el.value);
+    writeHash(); syncUI(); if (after) after();
+  });
+}
+const rebuild = () => { if (A.on) buildVoice(); };
+bind('aMode', 'audio', null, rebuild);
+bind('aLevel', 'level', Number, rebuild);
+bind('bFreq', 'bf', Number, rebuild);
+bind('fps', 'fps', null, () => { rebuild(); drawThumbs(); });
+bind('period', 'period', Number, () => { rebuild(); drawThumbs(); });
+bind('flashLen', 'fl', Number, rebuild);
+bind('offset', 'off', Number, rebuild);
+bind('ident', 'ident'); bind('identText', 'it'); bind('identPos', 'ip');
+bind('tc', 'tc'); bind('safe', 'safe');
+bind('levels', 'lv', null, drawThumbs);
+$('offReset').onclick = () => { S.off = 0; syncUI(); writeHash(); rebuild(); };
+$('audioBtn').onclick = () => setAudio(!A.on);
+
+function toggleUI(force){
+  const hide = force !== undefined ? force : !document.body.classList.contains('ui-hidden');
+  document.body.classList.toggle('ui-hidden', hide);
+}
+$('hideBtn').onclick = () => toggleUI(true);
+$('reveal').onclick = () => toggleUI(false);
+function fullscreen(){
+  if (document.fullscreenElement) document.exitFullscreen();
+  else (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)?.call(document.documentElement);
+}
+$('fsBtn').onclick = fullscreen;
+async function copy(txt, msg){
+  try { await navigator.clipboard.writeText(txt); toast(msg); }
+  catch(e){ window.prompt('Copy this link:', txt); }
+}
+const baseURL = () => location.href.split('#')[0].split('?')[0];
+$('linkBtn').onclick = () => { const q = buildQuery(false); copy(baseURL() + (q ? '#' + q : ''), 'LINK COPIED'); };
+$('cleanBtn').onclick = () => copy(baseURL() + '#' + buildQuery(true), 'BROWSER-SOURCE LINK COPIED');
+
+let idleT;
+function activity(){
+  document.body.classList.add('moving'); document.body.classList.remove('cursor-off');
+  clearTimeout(idleT);
+  idleT = setTimeout(() => {
+    document.body.classList.remove('moving');
+    if (document.body.classList.contains('ui-hidden') || CLEAN) document.body.classList.add('cursor-off');
+  }, 2200);
+}
+addEventListener('mousemove', activity); addEventListener('touchstart', () => { activity(); if (document.body.classList.contains('ui-hidden') && !CLEAN) toggleUI(false); }, { passive:true });
+
+addEventListener('keydown', e => {
+  if (e.target.matches('input[type=text], select')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'arrowright' || k === 'arrowdown'){ e.preventDefault(); cycle(1); }
+  else if (k === 'arrowleft' || k === 'arrowup'){ e.preventDefault(); cycle(-1); }
+  else if (k === ' '){ e.preventDefault(); setAudio(!A.on); }
+  else if (k === 'h'){ if (!CLEAN) toggleUI(); }
+  else if (k === 'f'){ fullscreen(); }
+  else if (k === 'i'){ S.ident = !S.ident; syncUI(); writeHash(); }
+  else if (k === 't'){ S.tc = !S.tc; syncUI(); writeHash(); }
+  else if (k === 's'){ S.safe = !S.safe; syncUI(); writeHash(); }
+  else if (k === '[' || k === ']'){
+    S.off = Math.max(-500, Math.min(500, Math.round(S.off + (k === ']' ? 1 : -1) * fpsInfo().fd)));
+    syncUI(); writeHash(); rebuild(); toast('AUDIO OFFSET ' + offLabel().toUpperCase());
+  }
+});
+addEventListener('hashchange', () => { readHash(); syncUI(); rebuild(); drawThumbs(); });
+
+/* ---------------- boot ---------------- */
+readHash();
+if (CLEAN){ document.body.classList.add('clean', 'ui-hidden', 'cursor-off'); }
+buildTiles(); syncUI(); drawThumbs();
+requestAnimationFrame(frame);
+setInterval(drawThumbs, 5000);
+if (document.fonts) document.fonts.ready.then(drawThumbs);
+// Browser sources (OBS / vMix / CasparCG) usually allow autoplay; otherwise the first click or key unlocks audio.
+if (CLEAN){
+  setAudio(true).then(() => {
+    if (!A.on){ const unlock = () => { setAudio(true); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
+      addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); }
+  });
+}
+})();
+</script>
+</body>
+</html>
